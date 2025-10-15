@@ -118,6 +118,30 @@ pattern = regex_to_pattern(ast)
 assert pattern == r"([a-z]+)\1"
 ```
 
+## AST Traversal
+
+Traverse or transform ASTs with the `yapp.ast.traverse` helpers:
+
+```python
+from yapp.ast.traverse import NodeVisitor, NodeTransformer
+
+class LiteralCollector(NodeVisitor):
+    def __init__(self):
+        self.values = []
+
+    def visit_Literal(self, node):
+        self.values.append(node.value)
+        return super().generic_visit(node)
+
+class CommentRemover(NodeTransformer):
+    def visit_Comment(self, node):
+        return None
+```
+
+The visitor recursively walks child nodes, while the transformer lets you
+rewrite nodes in place or remove them by returning `None`. All traversal helpers
+understand the semantic tree produced after the parser's normalisation passes.
+
 ## Semantic Pipeline
 
 `parse_regex` executes the following passes:
