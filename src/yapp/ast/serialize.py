@@ -1,3 +1,13 @@
+"""Utilities for serialising the semantic PCRE AST.
+
+The helpers in this module offer two complementary conversions:
+
+* :func:`regex_to_pattern` reconstructs a canonical PCRE string from a
+  :class:`~yapp.ast.nodes.Regex` tree.
+* :func:`to_serializable` converts dataclasses and enums into JSON-friendly
+  payloads suited for logging or API responses.
+"""
+
 from __future__ import annotations
 
 from dataclasses import is_dataclass, fields
@@ -73,7 +83,15 @@ LOOK_PREFIX = {
 
 
 def regex_to_pattern(regex: Regex) -> str:
-    """Serialize a Regex AST back into a PCRE pattern string."""
+    """Render a semantic AST back into a PCRE pattern.
+
+    The serializer emits a canonical string representation that mirrors the
+    semantics captured by the AST. It is designed for round-tripping or
+    re-emitting patterns after analysis.
+
+    :param regex: Root :class:`~yapp.ast.nodes.Regex` node to serialise.
+    :returns: Canonical PCRE pattern text.
+    """
     return _render_branch(regex.alternation)
 
 
@@ -343,6 +361,16 @@ def _render_optional_label(kind: str, name: str | None) -> str:
 
 
 def to_serializable(value: Any) -> Any:
+    """Convert AST objects into JSON-friendly structures.
+
+    Dataclasses become dictionaries with an added ``\"__type__\"`` key,
+    :class:`enum.Enum` instances are converted to their names, and collection
+    types are traversed recursively. The output is suitable for serialisation
+    with :mod:`json`.
+
+    :param value: Object to serialise (AST node, enum, or collection).
+    :returns: JSON-compatible representation.
+    """
     if is_dataclass(value):
         data = {f.name: to_serializable(getattr(value, f.name)) for f in fields(value)}
         data["__type__"] = value.__class__.__name__

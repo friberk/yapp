@@ -1,3 +1,11 @@
+"""Semantic AST node definitions for PCRE patterns.
+
+Each dataclass captures the semantic intent of a PCRE construct after the parser and
+subsequent semantic passes resolve syntactic sugar.  Nodes carry optional
+:class:`Span` data so downstream tooling can map semantics back to the original
+pattern text.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -10,6 +18,11 @@ from typing import List, Optional, Union, Set, Tuple
 
 @dataclass(frozen=True)
 class Span:
+    """Byte offsets into the original pattern.
+
+    :param start: Inclusive start index (0-based).
+    :param end: Exclusive end index.
+    """
     start: int
     end: int
 
@@ -110,21 +123,25 @@ class SubroutineKind(Enum):
 
 @dataclass
 class Node:
+    """Base class for all semantic AST nodes."""
     span: Optional[Span] = None
 
 
 @dataclass
 class Regex(Node):
+    """Root node representing an entire PCRE pattern."""
     alternation: "Alternation" = None  # type: ignore[assignment]
 
 
 @dataclass
 class Alternation(Node):
+    """Top-level alternation made of one or more :class:`Sequence` branches."""
     branches: List["Sequence"] = field(default_factory=list)
 
 
 @dataclass
 class Sequence(Node):
+    """Ordered list of semantic elements evaluated left-to-right."""
     elements: List["Element"] = field(default_factory=list)
 
 
@@ -133,6 +150,7 @@ class Sequence(Node):
 
 @dataclass
 class Quantifier(Node):
+    """Quantifier metadata for a quantifiable element."""
     minimum: int = 0
     maximum: Optional[int] = None  # None means unbounded
     mode: QuantifierMode = QuantifierMode.GREEDY
@@ -140,37 +158,44 @@ class Quantifier(Node):
 
 @dataclass
 class Quantified(Node):
+    """Wrapper binding a quantifiable atom with its :class:`Quantifier`."""
     atom: "Element" = None  # type: ignore[assignment]
     quantifier: Quantifier = None  # type: ignore[assignment]
 
 
 @dataclass
 class Dot(Node):
+    """Represents the ``.`` meta-character with mode-dependent semantics."""
     mode: DotMode = DotMode.ANY_EXCEPT_NEWLINE
 
 
 @dataclass
 class WordBoundary(Node):
+    """Word boundary assertion (``\\b`` or ``\\B``)."""
     negative: bool = False
 
 
 @dataclass
 class Anchor(Node):
+    """Zero-width anchors such as ``^``, ``$``, or ``\\G``."""
     kind: AnchorType = AnchorType.CARET
 
 
 @dataclass
 class ResetStartMatch(Node):
+    """Represents the ``\\K`` escape that resets the start-of-match position."""
     pass  # \K
 
 
 @dataclass
 class OneDataUnit(Node):
+    """The ``\\C`` escape that consumes a single data unit."""
     pass  # \C
 
 
 @dataclass
 class ExtendedUnicodeChar(Node):
+    """The ``\\X`` escape that matches an extended Unicode character."""
     pass  # \X
 
 
@@ -183,18 +208,21 @@ class LiteralKind(Enum):
 
 @dataclass
 class Literal(Node):
+    """Literal character or escape sequence captured from the source text."""
     value: str = ""
     kind: LiteralKind = LiteralKind.RAW
 
 
 @dataclass
 class ClassShorthandNode(Node):
+    """Represents class shorthands such as ``\\d`` or Unicode properties."""
     shorthand: ClassShorthand = ClassShorthand.DECIMAL_DIGIT
     property_name: Optional[str] = None  # for \p{..} and \P{..}
 
 
 @dataclass
 class CharacterClass(Node):
+    """Semantic representation of a ``[...]`` character class."""
     negated: bool = False
     items: List["CCItem"] = field(default_factory=list)
 
@@ -203,12 +231,14 @@ class CharacterClass(Node):
 
 @dataclass
 class CharacterClassRange(Node):
+    """Character class range with semantic :class:`Literal` endpoints."""
     start: "Literal" = None  # type: ignore[assignment]
     end: "Literal" = None  # type: ignore[assignment]
 
 
 @dataclass
 class PosixCharacterClass(Node):
+    """POSIX character class token such as ``[:alpha:]`` or ``[:^word:]``."""
     name: str = ""
     negated: bool = False
 
@@ -218,6 +248,7 @@ CCItem = Union[Literal, CharacterClassRange, ClassShorthandNode, PosixCharacterC
 
 @dataclass
 class Group(Node):
+    """Capturing or non-capturing group with optional local flag overrides."""
     content: Alternation = None  # type: ignore[assignment]
     capturing: bool = True
     index: Optional[int] = None
@@ -231,22 +262,26 @@ class Group(Node):
 
 @dataclass
 class LookAround(Node):
+    """Lookaround assertion with an embedded alternation."""
     kind: LookKind = LookKind.AHEAD_POSITIVE
     content: Alternation = None  # type: ignore[assignment]
 
 
 @dataclass
 class Backref(Node):
+    """Numeric back-reference to a previously opened capturing group."""
     index: int = 0
 
 
 @dataclass
 class NamedBackref(Node):
+    """Named back-reference (``\\k<name>`` and variants)."""
     name: str = ""
 
 
 @dataclass
 class SubroutineRef(Node):
+    """Subroutine call or recursive pattern invocation."""
     kind: SubroutineKind = SubroutineKind.RECURSE
     n: Optional[int] = None
     name: Optional[str] = None
@@ -254,6 +289,7 @@ class SubroutineRef(Node):
 
 @dataclass
 class Conditional(Node):
+    """Conditional pattern of the form ``(?(cond)yes|no)``."""
     condition: "Condition" = None  # type: ignore[assignment]
     yes: Alternation = None  # type: ignore[assignment]
     no: Optional[Alternation] = None
@@ -261,28 +297,33 @@ class Conditional(Node):
 
 @dataclass
 class InlineOptions(Node):
+    """Inline flag scope modifiers such as ``(?im-s)``."""
     set_flags: Set[Flag] = field(default_factory=set)
     unset_flags: Set[Flag] = field(default_factory=set)
 
 
 @dataclass
 class Callout(Node):
+    """PCRE callout (``(?C)`` or ``(?Cnumber)``)."""
     number: Optional[int] = None
 
 
 @dataclass
 class Comment(Node):
+    """Verbose-mode comment ``(?#...)``."""
     text: str = ""
 
 
 @dataclass
 class BacktrackControl(Node):
+    """Backtracking control verbs like ``(*PRUNE)`` or ``(*THEN:name)``."""
     kind: BacktrackControlKind = BacktrackControlKind.ACCEPT
     name: Optional[str] = None
 
 
 @dataclass
 class UnresolvedNumericEscape(Node):
+    """Placeholder for numeric escapes pending back-reference resolution."""
     digits: str = ""  # raw decimal sequence without leading backslash
     in_character_class: bool = False
 
@@ -292,23 +333,27 @@ class UnresolvedNumericEscape(Node):
 
 @dataclass
 class CondGroupNum(Node):
+    """Condition referencing a numbered capturing group."""
     absolute: bool = True
     n: int = 0
 
 
 @dataclass
 class CondGroupName(Node):
+    """Condition referencing a named capturing group."""
     name: str = ""
 
 
 @dataclass
 class CondRecurse(Node):
+    """Conditional predicate on recursion depth or named recursion."""
     n: Optional[int] = None
     name: Optional[str] = None
 
 
 @dataclass
 class CondAssert(Node):
+    """Condition that embeds a lookaround assertion."""
     assertion: LookAround = None  # type: ignore[assignment]
 
 
@@ -338,5 +383,3 @@ Element = Union[
     BacktrackControl,
     UnresolvedNumericEscape,
 ]
-
-

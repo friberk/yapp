@@ -1,3 +1,5 @@
+"""Semantic passes that transform and validate the PCRE AST."""
+
 from __future__ import annotations
 
 from dataclasses import replace
@@ -53,6 +55,14 @@ from .context import SemanticsContext, ScopeFlags
 
 
 def number_captures(ast: Regex, ctx: SemanticsContext) -> None:
+    """Assign capture group indices and validate duplicate names.
+
+    :param ast: Root AST to mutate in place.
+    :param ctx: Semantic context tracking capture metadata and branch-reset
+        state.
+    :raises DuplicateGroupName: If a named capture is defined more than once
+        without the ``J`` flag being active.
+    """
     # Track seen names to detect duplicates (unless J flag is set)
     seen_names: dict[str, Span] = {}
     j_flag_active = False  # Track if J flag has been encountered
@@ -125,6 +135,14 @@ def number_captures(ast: Regex, ctx: SemanticsContext) -> None:
 
 
 def resolve_references(ast: Regex, ctx: SemanticsContext) -> None:
+    """Resolve back-references, subroutine calls, and numeric escapes.
+
+    :param ast: Root AST to mutate.
+    :param ctx: Semantic context containing capture metadata.
+    :raises UnknownGroupNumber: When a numeric back-reference targets an
+        undefined group.
+    :raises UnknownGroupName: When a named reference is unresolved.
+    """
     def resolve_numeric_escape_seen(node: UnresolvedNumericEscape, seen: set[int]) -> List[Element]:
         if node.in_character_class:
             return [Literal(value="\\" + node.digits, kind=LiteralKind.OCTAL, span=node.span)]
@@ -257,7 +275,13 @@ def resolve_references(ast: Regex, ctx: SemanticsContext) -> None:
 
 
 def validate_conditionals(ast: Regex, ctx: SemanticsContext) -> None:
-    """Validate that conditional conditions reference valid groups"""
+    """Ensure conditional expressions reference valid capture groups.
+
+    :param ast: Root AST to scan.
+    :param ctx: Semantic context (unused currently but retained for symmetry).
+    :raises UnknownGroupNumber: If a conditional targets a missing numbered group.
+    :raises UnknownGroupName: If a conditional references an unknown named group.
+    """
     from ..ast.nodes import CondGroupNum, CondGroupName, CondRecurse, Conditional
 
     # Build a complete map of all groups (number and name)
@@ -357,6 +381,12 @@ def validate_conditionals(ast: Regex, ctx: SemanticsContext) -> None:
 
 
 def validate_quantifier_stacking(ast: Regex, ctx: SemanticsContext) -> None:
+    """Detect illegal quantifier stacking (``++``, ``*?+``, etc.).
+
+    :param ast: Root AST to inspect.
+    :param ctx: Semantic context providing access to the original pattern text.
+    :raises PCREError: If a quantifier follows a non-repeatable item.
+    """
     def check_sequence(elements: List[Element]) -> None:
         for el in elements:
             if isinstance(el, Quantified):
@@ -398,6 +428,16 @@ def validate_quantifier_stacking(ast: Regex, ctx: SemanticsContext) -> None:
 
 
 def validate_fallback_brace_quantifiers(ast: Regex, ctx: SemanticsContext) -> None:
+    """Detect brace quantifiers that were lexed as literals.
+
+    Some invalid constructs fall back to literal tokens in the grammar. This
+    pass re-scans suspicious ``{m,n}`` sequences to raise consistent
+    :class:`PCREError` diagnostics.
+
+    :param ast: Root AST to inspect.
+    :param ctx: Semantic context providing access to raw source text.
+    :raises PCREError: When a stray brace quantifier is detected.
+    """
     def check_sequence(elements: List[Element]) -> None:
         for idx, el in enumerate(elements):
             if isinstance(el, Literal) and el.span is not None and getattr(el, 'value', None) == '{':
@@ -431,6 +471,12 @@ def validate_fallback_brace_quantifiers(ast: Regex, ctx: SemanticsContext) -> No
 
 
 def validate_quantifier_range_order(ast: Regex, ctx: SemanticsContext) -> None:
+    """Ensure ``{min,max}`` quantifiers use non-decreasing bounds.
+
+    :param ast: Root AST to validate.
+    :param ctx: Semantic context (unused, provided for API symmetry).
+    :raises PCREError: When ``max < min``.
+    """
     def walk(el: Element) -> None:
         if isinstance(el, Quantified):
             q = el.quantifier
@@ -468,7 +514,12 @@ def validate_quantifier_range_order(ast: Regex, ctx: SemanticsContext) -> None:
 
 
 def validate_no_shorthand_in_ranges(ast: Regex, ctx: SemanticsContext) -> None:
-    """Validate that character class ranges don't use shorthand escape sequences"""
+    """Disallow shorthand escapes on either side of a character-class range.
+
+    :param ast: Root AST to validate.
+    :param ctx: Semantic context (unused).
+    :raises InvalidCharacterClass: When a range endpoint is a shorthand.
+    """
 
     def walk(el: Element) -> None:
         if isinstance(el, CharacterClass):
@@ -525,6 +576,12 @@ def validate_no_shorthand_in_ranges(ast: Regex, ctx: SemanticsContext) -> None:
 
 
 def validate_character_range_order(ast: Regex, ctx: SemanticsContext) -> None:
+    """Ensure character-class ranges are defined with ascending endpoints.
+
+    :param ast: Root AST to validate.
+    :param ctx: Semantic context (unused).
+    :raises PCREError: If a range uses ``start > end`` ordering.
+    """
     def literal_codepoint(lit: Literal) -> int | None:
         v = getattr(lit, 'value', '') or ''
         # Hex escapes like \xAB or \x{1234}
@@ -590,6 +647,15 @@ def validate_character_range_order(ast: Regex, ctx: SemanticsContext) -> None:
 
 
 def propagate_options(ast: Regex, ctx: SemanticsContext) -> None:
+    """Apply inline flag scopes to the semantic context.
+
+    Inline option nodes remain in the tree for observability, but their effects
+    are pushed onto the :class:`SemanticsContext` stack so nested elements inherit
+    the correct configuration.
+
+    :param ast: Root AST to traverse.
+    :param ctx: Semantic context managing flag scopes.
+    """
     def walk_sequence(elements: List[Element]) -> None:
         # We maintain a stack depth local to this sequence so we can unwind
         local_pushes: List[ScopeFlags] = []
@@ -643,6 +709,10 @@ def propagate_options(ast: Regex, ctx: SemanticsContext) -> None:
 
 
 def normalize_character_classes(ast: Regex) -> None:
+    """Replace character-class artefacts with semantic nodes.
+
+    :param ast: Root AST to mutate.
+    """
     def convert_ccchar_text(cc) -> Literal:
         val = cc.value
         # Recognize hex escape text like "\\x{1234}" or "\\xAB"
@@ -695,6 +765,15 @@ def normalize_character_classes(ast: Regex) -> None:
 
 
 def compute_width(ast: Regex) -> None:
+    """Annotate lookbehind constructs with width information.
+
+    The pass infers minimum/maximum widths for each element and validates that
+    lookbehind branches are fixed-width, raising :class:`VariableLengthLookbehind`
+    when necessary.
+
+    :param ast: Root AST to analyse.
+    :raises VariableLengthLookbehind: If any lookbehind branch has variable width.
+    """
     def width_of_element(el: Element) -> Tuple[int, Optional[int]]:
         if isinstance(el, Literal):
             return (1, 1)
@@ -798,5 +877,3 @@ def compute_width(ast: Regex) -> None:
     for seq in ast.alternation.branches:
         for el in seq.elements:
             validate_lookbehind(el)
-
-

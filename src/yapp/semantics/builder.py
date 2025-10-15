@@ -1,3 +1,5 @@
+"""Initial AST construction from ANTLR parse trees."""
+
 from __future__ import annotations
 
 from typing import List
@@ -57,10 +59,13 @@ def _span(token) -> Span:
 
 
 class ASTBuilder:
+    """Builds semantic AST nodes directly from the ANTLR parse tree."""
+
     def __init__(self, text: str):
         self.text = text
 
     def build(self) -> Regex:
+        """Parse the source text and return the initial :class:`Regex` tree."""
         input_stream = InputStream(self.text)
         lexer = PCRELexer(input_stream)
         tokens = CommonTokenStream(lexer)
@@ -689,4 +694,3 @@ class _PCREErrorListener(ErrorListener):
         stop = getattr(offendingSymbol, 'stop', None)
         end = (stop + 1) if stop is not None else start
         raise PCREError("Syntax error", start, end)
-

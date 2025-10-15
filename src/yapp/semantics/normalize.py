@@ -1,3 +1,5 @@
+"""Normalization helpers invoked after the main semantic passes."""
+
 from __future__ import annotations
 
 from typing import List, Optional, Union
@@ -51,5 +53,4 @@ def collapse_trivial_alternations(ast: Regex) -> None:
 
     # start from root
     ast.alternation = collapse_alt(ast.alternation)
-
 
