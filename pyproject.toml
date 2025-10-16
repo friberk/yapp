@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yapp"
+version = "0.1.0"
+description = "Yet Another PCRE Parser"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "antlr4-python3-runtime>=4.13,<5",
+]
+authors = [
+    { name = "YAPP Contributors" },
+]
+keywords = ["regex", "pcre", "parser", "antlr", "ast"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Text Processing :: Linguistic",
+    "Intended Audience :: Developers",
+    "License :: Other/Proprietary License",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<9",
+]
+
+[project.urls]
+Homepage = "https://github.com/example/yapp"
+Repository = "https://github.com/example/yapp"
+Issues = "https://github.com/example/yapp/issues"
+
+[project.scripts]
+yapp = "yapp.cli.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

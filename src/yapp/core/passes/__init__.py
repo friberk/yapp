@@ -6,7 +6,7 @@ from dataclasses import replace
 import re
 from typing import List, Optional, Tuple, Union
 
-from ..ast.nodes import (
+from ...ast.nodes import (
     Alternation,
     Anchor,
     AnchorType,
@@ -39,7 +39,7 @@ from ..ast.nodes import (
     WordBoundary,
     Span,
 )
-from ..errors import (
+from ...errors import (
     DuplicateGroupName,
     InvalidCharacterClass,
     PCRESemanticError,
@@ -47,8 +47,8 @@ from ..errors import (
     UnknownGroupNumber,
     VariableLengthLookbehind,
 )
-from ..errors import PCREError
-from .context import SemanticsContext, ScopeFlags
+from ...errors import PCREError
+from ..context import SemanticsContext, ScopeFlags
 
 
 # --- Numbering pass ------------------------------------------------------------
@@ -72,7 +72,7 @@ def number_captures(ast: Regex, ctx: SemanticsContext) -> None:
 
         if isinstance(el, InlineOptions):
             # Check if J flag is being set
-            from ..ast.nodes import Flag
+            from ...ast.nodes import Flag
             if Flag.J in el.set_flags:
                 j_flag_active = True
             return
@@ -282,7 +282,7 @@ def validate_conditionals(ast: Regex, ctx: SemanticsContext) -> None:
     :raises UnknownGroupNumber: If a conditional targets a missing numbered group.
     :raises UnknownGroupName: If a conditional references an unknown named group.
     """
-    from ..ast.nodes import CondGroupNum, CondGroupName, CondRecurse, Conditional
+    from ...ast.nodes import CondGroupNum, CondGroupName, CondRecurse, Conditional
 
     # Build a complete map of all groups (number and name)
     all_groups_by_number: set[int] = set()

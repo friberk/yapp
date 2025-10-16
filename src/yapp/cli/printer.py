@@ -1,20 +1,18 @@
+"""Utilities for rendering ASTs in the CLI."""
+
 from __future__ import annotations
 
-import argparse
-import json
 import os
-import sys
-from typing import Iterable, List, Optional, Tuple
+from typing import List, Optional
 
-from .ast.nodes import (
+from ..ast.nodes import (
     Alternation,
     Anchor,
     AnchorType,
     Backref,
     Callout,
-    CharacterClassRange,
-    PosixCharacterClass,
     CharacterClass,
+    CharacterClassRange,
     ClassShorthand,
     ClassShorthandNode,
     Conditional,
@@ -37,10 +35,8 @@ from .ast.nodes import (
     SubroutineRef,
     UnresolvedNumericEscape,
     WordBoundary,
+    PosixCharacterClass,
 )
-from .ast.serialize import to_serializable
-from .errors import PCREError
-from .parse import parse_regex, ParserOptions
 
 
 def supports_color(stream) -> bool:
@@ -80,7 +76,7 @@ def format_quantifier(q: Quantifier) -> str:
     return f"{{{q.minimum},{q.maximum}}}{mode}"
 
 
-def pp(
+def render_tree(
     ast: Regex,
     use_color: bool = True,
     show_spans: bool = False,
@@ -88,6 +84,7 @@ def pp(
     minimal: bool = False,
     source_text: Optional[str] = None,
 ) -> str:
+    """Pretty-print the AST to a unicode-art tree."""
     c = Colors(use_color)
 
     lines: List[str] = []
@@ -135,7 +132,7 @@ def pp(
             if node.index is not None:
                 parts.append(f"# {node.index}")
             if node.name:
-                parts.append(f'name="{node.name}"')
+                parts.append(f'name=\"{node.name}\"')
             if node.atomic:
                 parts.append("atomic")
             if node.branch_reset:
@@ -150,7 +147,7 @@ def pp(
         if isinstance(node, Backref):
             return c.wrap(f" #{node.index}", c.yellow)
         if isinstance(node, NamedBackref):
-            return c.wrap(f' "{node.name}"', c.yellow)
+            return c.wrap(f' \"{node.name}\"', c.yellow)
         if isinstance(node, SubroutineRef):
             if node.name is not None:
                 return c.wrap(f" {node.kind.name} '{node.name}'", c.yellow)
@@ -198,107 +195,27 @@ def pp(
         elif hasattr(node, "elements") and not isinstance(node, CharacterClass):
             elems = node.elements  # Sequence
             for i, el in enumerate(elems):
-                walk(el, child_prefix, i == len(elems) - 1, depth + 1)
+                ilast = i == len(elems) - 1
+                walk(el, child_prefix, ilast, depth + 1)
+        elif isinstance(node, CharacterClass):
+            items = node.items
+            for i, item in enumerate(items):
+                ilast = i == len(items) - 1
+                walk(item, child_prefix, ilast, depth + 1)
         elif isinstance(node, Quantified):
             walk(node.atom, child_prefix, True, depth + 1)
-        elif isinstance(node, Group):
-            walk(node.content, child_prefix, True, depth + 1)
-        elif isinstance(node, LookAround):
-            walk(node.content, child_prefix, True, depth + 1)
+            walk(node.quantifier, child_prefix, True, depth + 1)
         elif isinstance(node, Conditional):
-            add_line(child_prefix, "├─ ", c.wrap("Condition", c.blue))
-            # condition details are carried as a separate node in our model; it's fine to omit deep details here
-            add_line(child_prefix, "├─ ", c.wrap("Yes", c.blue))
-            walk(node.yes, child_prefix + "│  ", True if node.no is None else False, depth + 1)
+            add_line(child_prefix, "├─ ", c.wrap("Predicate", c.green))
+            walk(node.predicate, child_prefix + "│  ", True, depth + 1)
+            add_line(child_prefix, "├─ ", c.wrap("Yes", c.green))
+            for i, branch in enumerate(node.yes.branches):
+                ilast = i == len(node.yes.branches) - 1 and node.no is None
+                walk(branch, child_prefix + ("│  " if not ilast else "   "), True, depth + 2)
             if node.no is not None:
-                add_line(child_prefix, "└─ ", c.wrap("No", c.blue))
-                walk(node.no, child_prefix + "   ", True, depth + 1)
-        elif isinstance(node, CharacterClass):
-            for i, it in enumerate(node.items):
-                ilast = i == len(node.items) - 1
-                label = ""
-                info = ""
-                if isinstance(it, CharacterClassRange):
-                    s = it.start.value if hasattr(it.start, 'value') else ''
-                    e = it.end.value if hasattr(it.end, 'value') else ''
-                    label = "Range"
-                    info = f" '{s}'-'{e}'"
-                elif isinstance(it, Literal):
-                    t = _text_for(it) or it.value
-                    label = "Literal"
-                    info = f" '{t}'"
-                elif isinstance(it, PosixCharacterClass):
-                    label = "PosixCharacterClass"
-                    info = f" {'^' if it.negated else ''}{it.name}"
-                elif isinstance(it, ClassShorthandNode):
-                    label = "ClassShorthandNode"
-                    n = it.shorthand.value
-                    extra = f"{{{it.property_name}}}" if it.property_name else ""
-                    info = f" \"{n}\"{extra}"
-                else:
-                    label = it.__class__.__name__
-                colored = c.wrap(label, c.cyan) + c.wrap(info, c.yellow)
-                add_line(child_prefix, "└─ " if ilast else "├─ ", colored)
+                add_line(child_prefix, "└─ ", c.wrap("No", c.green))
+                for branch in node.no.branches:
+                    walk(branch, child_prefix + "   ", True, depth + 2)
 
     walk(ast)
     return "\n".join(lines)
-
-
-def build_arg_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="pcre", description="PCRE parser debug/pretty-printer")
-    g = p.add_mutually_exclusive_group(required=False)
-    g.add_argument("pattern", nargs="?", help="PCRE pattern string. If omitted, read from STDIN.")
-    g.add_argument("-f", "--file", dest="file", help="Read pattern from file path")
-    p.add_argument("-j", "--json", action="store_true", help="Output JSON AST instead of tree")
-    p.add_argument("--no-color", action="store_true", help="Disable ANSI colors")
-    p.add_argument("--show-spans", action="store_true", help="Show source spans for nodes")
-    p.add_argument("--max-depth", type=int, default=None, help="Limit printed tree depth")
-    p.add_argument("-m", "--minimal", action="store_true", help="Minimal pretty print: rule + associated text only")
-    return p
-
-
-def main(argv: Optional[List[str]] = None) -> int:
-    ap = build_arg_parser()
-    args = ap.parse_args(argv)
-
-    if args.file:
-        try:
-            with open(args.file, "r", encoding="utf-8") as fh:
-                pattern = fh.read().strip()
-        except OSError as e:
-            print(f"Error reading file: {e}", file=sys.stderr)
-            return 2
-    elif args.pattern is None:
-        pattern = sys.stdin.read().strip()
-    else:
-        pattern = args.pattern
-
-    try:
-        ast = parse_regex(pattern, options=ParserOptions(collapse_alternation=args.minimal))
-    except PCREError as e:
-        print(f"Error: {e}", file=sys.stderr)
-        return 1
-
-    if args.json:
-        obj = to_serializable(ast)
-        print(json.dumps(obj, indent=2, ensure_ascii=False))
-        return 0
-
-    use_color = (not args.no_color) and supports_color(sys.stdout)
-    print(
-        pp(
-            ast,
-            use_color=use_color,
-            show_spans=args.show_spans,
-            max_depth=args.max_depth,
-            minimal=args.minimal,
-            source_text=pattern,
-        )
-    )
-    return 0
-
-
-if __name__ == "__main__":  # pragma: no cover
-    raise SystemExit(main())
-
-

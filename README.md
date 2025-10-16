@@ -55,16 +55,24 @@ pip install -r requirements.txt
 Parse a pattern and inspect the resulting AST:
 
 ```python
-from yapp.parse import parse_regex, ParserOptions
-from yapp.ast.serialize import to_serializable
+from yapp import ParserOptions, parse_pattern
 
-ast = parse_regex(r"([a-z]+)\1")
-payload = to_serializable(ast)
-print(payload["alternation"]["branches"][0]["elements"][1]["__type__"])
+result = parse_pattern(r"([a-z]+)\1")
+ast = result.ast
 
 # Collapse single-branch alternations to simplify the tree.
 options = ParserOptions(collapse_alternation=True)
-ast_minimal = parse_regex(r"(?:foo)", options=options)
+ast_minimal = parse_pattern(r"(?:foo)", options=options).ast
+```
+
+Prefer the reusable `RegexParser` when parsing multiple patterns with the same configuration:
+
+```python
+from yapp import ParserOptions, RegexParser
+
+parser = RegexParser(ParserOptions(collapse_alternation=True))
+ast = parser.parse(r"(?<word>[a-z]+)").ast
+print(ast)
 ```
 
 ## Command Line Interface
@@ -86,15 +94,12 @@ See `python -m yapp.cli --help` for more options.
 
 ## Library API
 
-The public API lives in `yapp.parse`.
+The public API lives under `yapp.parser` (mirrored at `yapp.parse` for backwards compatibility).
 
-`parse_regex(pattern: str, options: ParserOptions | None = None) -> Regex`  
-Parses *pattern* and returns a `Regex` AST. Raises semantic errors when PCRE
-validation fails.
-
-`ParserOptions(collapse_alternation: bool = False)`  
-Configures semantic post-processing. Currently supports collapsing
-single-branch alternations into sequences for minimal AST representations.
+- `parse_pattern(pattern, *, options=None)` returns a :class:`ParseResult` containing the AST.
+- `parse_regex(pattern, options=None)` is a convenience wrapper returning just the :class:`Regex` AST.
+- `RegexParser(options=None)` lets you keep a configured parser instance and call :meth:`RegexParser.parse` repeatedly.
+- `ParserOptions` configures the semantic pipeline (collapsing alternations or adding extra passes).
 
 All AST nodes are defined in `yapp.ast.nodes` as dataclasses. Each node contains
 a `span` so you can map AST elements back to the original source.
@@ -185,11 +190,17 @@ AST dataclasses, enums, and type aliases.
 ``src/yapp/ast/serialize.py``  
 Serialization helpers (`to_serializable`, `regex_to_pattern`).
 
-``src/yapp/parse.py``  
-Public API entry point executing semantic passes.
+``src/yapp/parser/``  
+High-level parsing API (`RegexParser`, helpers, diagnostics).
 
-``src/yapp/semantics/``  
-Builder and semantic passes.
+``src/yapp/core/``  
+AST builder, semantic pipeline, and individual passes.
+
+``src/yapp/cli/``  
+Command-line interface and pretty-print utilities.
+
+``src/yapp/parse.py``  
+Compatibility facade targeting the new parser package.
 
 ``src/grammar/``  
 ANTLR grammars and generated lexer/parser outputs.
