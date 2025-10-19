@@ -89,6 +89,7 @@ Common options:
 - `-m`, `--minimal` – collapse trivial wrappers for a compact view.
 - `--max-depth N` – truncate the tree after *N* levels.
 - `--no-color` – disable ANSI colours (useful for logs).
+- `--is-k` – print whether the pattern adheres to Kleene's regular-expression grammar.
 
 See `python -m yapp.cli --help` for more options.
 
@@ -100,6 +101,7 @@ The public API lives under `yapp.parser` (mirrored at `yapp.parse` for backwards
 - `parse_regex(pattern, options=None)` is a convenience wrapper returning just the :class:`Regex` AST.
 - `RegexParser(options=None)` lets you keep a configured parser instance and call :meth:`RegexParser.parse` repeatedly.
 - `ParserOptions` configures the semantic pipeline (collapsing alternations or adding extra passes).
+- `is_k_regex(pattern)` returns ``True`` when the pattern only uses Kleene-algebra constructs.
 
 All AST nodes are defined in `yapp.ast.nodes` as dataclasses. Each node contains
 a `span` so you can map AST elements back to the original source.

@@ -41,6 +41,11 @@ def build_argument_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Collapse single-branch alternations even when not using minimal mode.",
     )
+    parser.add_argument(
+        "--is-k",
+        action="store_true",
+        help="Print whether the pattern is limited to Kleene regular expressions.",
+    )
     return parser
 
 
@@ -91,6 +96,12 @@ def run_cli(args: argparse.Namespace) -> int:
         source_text=pattern,
     )
     print(tree)
+
+    if args.is_k:
+        from ..util import is_k_regex
+
+        print()
+        print(f"K-regex: {'yes' if is_k_regex(pattern) else 'no'}")
 
     return 0
 

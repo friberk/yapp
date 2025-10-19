@@ -1,6 +1,7 @@
 # Public API exports
 from .parse import ParserOptions, ParseResult, RegexParser, parse_pattern, parse_regex
 from .core import PipelineStep, SemanticPipeline, default_pipeline
+from .util import is_k_regex
 from .ast.serialize import regex_to_pattern, to_serializable
 from .ast.traverse import (
     NodeTransformer,
@@ -18,6 +19,7 @@ __all__ = [
     "SemanticPipeline",
     "PipelineStep",
     "default_pipeline",
+    "is_k_regex",
     "regex_to_pattern",
     "to_serializable",
     "NodeVisitor",
