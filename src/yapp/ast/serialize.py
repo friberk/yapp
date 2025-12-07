@@ -38,22 +38,32 @@ from .nodes import (
     Flag,
     Group,
     InlineOptions,
+    LimitOption,
+    LimitType,
     Literal,
     LiteralKind,
     LookAround,
     LookKind,
     NamedBackref,
+    NewlineConvention,
+    NewlineOption,
     OneDataUnit,
+    OptimizationControl,
+    OptimizationOption,
     PosixCharacterClass,
     Quantified,
     Quantifier,
     QuantifierMode,
     Regex,
     ResetStartMatch,
+    ScriptRun,
     Sequence,
+    StartOption,
     SubroutineKind,
     SubroutineRef,
     UnresolvedNumericEscape,
+    UTFMode,
+    UTFOption,
     WordBoundary,
 )
 
@@ -92,7 +102,47 @@ def regex_to_pattern(regex: Regex) -> str:
     :param regex: Root :class:`~yapp.ast.nodes.Regex` node to serialise.
     :returns: Canonical PCRE pattern text.
     """
-    return _render_branch(regex.alternation)
+    prefix = "".join(_render_start_option(opt) for opt in regex.start_options)
+    return prefix + _render_branch(regex.alternation)
+
+
+def _render_start_option(opt: StartOption) -> str:
+    if isinstance(opt, NewlineOption):
+        mapping = {
+            NewlineConvention.CR: "(*CR)",
+            NewlineConvention.LF: "(*LF)",
+            NewlineConvention.CRLF: "(*CRLF)",
+            NewlineConvention.ANYCRLF: "(*ANYCRLF)",
+            NewlineConvention.ANY: "(*ANY)",
+            NewlineConvention.NUL: "(*NUL)",
+            NewlineConvention.BSR_ANYCRLF: "(*BSR_ANYCRLF)",
+            NewlineConvention.BSR_UNICODE: "(*BSR_UNICODE)",
+        }
+        return mapping.get(opt.convention, "(*CR)")
+    if isinstance(opt, UTFOption):
+        mapping = {
+            UTFMode.UTF: "(*UTF)",
+            UTFMode.UTF8: "(*UTF8)",
+            UTFMode.UTF16: "(*UTF16)",
+            UTFMode.UTF32: "(*UTF32)",
+            UTFMode.UCP: "(*UCP)",
+        }
+        return mapping.get(opt.mode, "(*UTF)")
+    if isinstance(opt, OptimizationOption):
+        mapping = {
+            OptimizationControl.NO_START_OPT: "(*NO_START_OPT)",
+            OptimizationControl.NO_AUTO_POSSESS: "(*NO_AUTO_POSSESS)",
+        }
+        return mapping.get(opt.control, "(*NO_START_OPT)")
+    if isinstance(opt, LimitOption):
+        mapping = {
+            LimitType.HEAP: "HEAP",
+            LimitType.MATCH: "MATCH",
+            LimitType.DEPTH: "DEPTH",
+        }
+        limit_name = mapping.get(opt.limit_type, "HEAP")
+        return f"(*LIMIT_{limit_name}={opt.value})"
+    raise TypeError(f"Unsupported start option: {type(opt)!r}")
 
 
 def _render_branch(node: Branch) -> str:
@@ -148,6 +198,8 @@ def _render_element(el: Element) -> str:
         return el.text
     if isinstance(el, BacktrackControl):
         return _render_backtrack_control(el)
+    if isinstance(el, ScriptRun):
+        return _render_script_run(el)
     if isinstance(el, UnresolvedNumericEscape):
         # Fallback: treat as octal escape to avoid data loss.
         return f"\\{el.digits}"
@@ -333,9 +385,19 @@ def _render_condition(condition) -> str:
 
 
 def _render_callout(callout: Callout) -> str:
-    if callout.number is None:
-        return "(?C)"
-    return f"(?C{callout.number})"
+    if callout.name is not None:
+        quote = callout.quote_style or "'"
+        return f"(?C{quote}{callout.name}{quote})"
+    if callout.number is not None:
+        return f"(?C{callout.number})"
+    return "(?C)"
+
+
+def _render_script_run(run: ScriptRun) -> str:
+    content = _render_branch(run.content) if run.content is not None else ""
+    if run.atomic:
+        return f"(*asr:{content})"
+    return f"(*sr:{content})"
 
 
 def _render_backtrack_control(node: BacktrackControl) -> str:

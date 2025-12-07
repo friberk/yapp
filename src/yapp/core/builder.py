@@ -29,21 +29,31 @@ from ..ast.nodes import (
     Flag,
     Group,
     InlineOptions,
+    LimitOption,
+    LimitType,
     Literal,
     LiteralKind,
     LookAround,
     LookKind,
     NamedBackref,
+    NewlineConvention,
+    NewlineOption,
     OneDataUnit,
+    OptimizationControl,
+    OptimizationOption,
     Quantified,
     Quantifier,
     QuantifierMode,
     Regex,
     ResetStartMatch,
+    ScriptRun,
     Span,
+    StartOption,
     SubroutineKind,
     SubroutineRef,
     UnresolvedNumericEscape,
+    UTFMode,
+    UTFOption,
     WordBoundary,
 )
 from grammar.PCRELexer import PCRELexer
@@ -79,8 +89,74 @@ class ASTBuilder:
     # --- Node constructors from parse contexts --------------------------------
 
     def _regex(self, ctx: PCREParser.RegexContext) -> Regex:
+        start_opts = []
+        for so_ctx in ctx.start_option():
+            start_opts.append(self._start_option(so_ctx))
         alt = self._alternation(ctx.alternation())
-        return Regex(alternation=alt, span=self._ctx_span(ctx))
+        return Regex(start_options=start_opts, alternation=alt, span=self._ctx_span(ctx))
+
+    def _start_option(self, ctx: PCREParser.Start_optionContext) -> StartOption:
+        if ctx.newline_convention() is not None:
+            return self._newline_convention(ctx.newline_convention())
+        if ctx.bsr_option() is not None:
+            return self._bsr_option(ctx.bsr_option())
+        if ctx.utf_option() is not None:
+            return self._utf_option(ctx.utf_option())
+        if ctx.ucp_option() is not None:
+            return self._ucp_option(ctx.ucp_option())
+        if ctx.optimization_option() is not None:
+            return self._optimization_option(ctx.optimization_option())
+        if ctx.limit_option() is not None:
+            return self._limit_option(ctx.limit_option())
+        raise AssertionError("unreachable start_option")
+
+    def _newline_convention(self, ctx: PCREParser.Newline_conventionContext) -> NewlineOption:
+        text = ctx.getText()
+        mapping = {
+            "(*CR)": NewlineConvention.CR,
+            "(*LF)": NewlineConvention.LF,
+            "(*CRLF)": NewlineConvention.CRLF,
+            "(*ANYCRLF)": NewlineConvention.ANYCRLF,
+            "(*ANY)": NewlineConvention.ANY,
+            "(*NUL)": NewlineConvention.NUL,
+        }
+        conv = mapping.get(text, NewlineConvention.CR)
+        return NewlineOption(convention=conv, span=self._ctx_span(ctx))
+
+    def _bsr_option(self, ctx: PCREParser.Bsr_optionContext) -> NewlineOption:
+        text = ctx.getText()
+        if "UNICODE" in text:
+            return NewlineOption(convention=NewlineConvention.BSR_UNICODE, span=self._ctx_span(ctx))
+        return NewlineOption(convention=NewlineConvention.BSR_ANYCRLF, span=self._ctx_span(ctx))
+
+    def _utf_option(self, ctx: PCREParser.Utf_optionContext) -> UTFOption:
+        text = ctx.getText()
+        mapping = {
+            "(*UTF)": UTFMode.UTF,
+            "(*UTF8)": UTFMode.UTF8,
+            "(*UTF16)": UTFMode.UTF16,
+            "(*UTF32)": UTFMode.UTF32,
+        }
+        mode = mapping.get(text, UTFMode.UTF)
+        return UTFOption(mode=mode, span=self._ctx_span(ctx))
+
+    def _ucp_option(self, ctx: PCREParser.Ucp_optionContext) -> UTFOption:
+        return UTFOption(mode=UTFMode.UCP, span=self._ctx_span(ctx))
+
+    def _optimization_option(self, ctx: PCREParser.Optimization_optionContext) -> OptimizationOption:
+        text = ctx.getText()
+        if "AUTO_POSSESS" in text:
+            return OptimizationOption(control=OptimizationControl.NO_AUTO_POSSESS, span=self._ctx_span(ctx))
+        return OptimizationOption(control=OptimizationControl.NO_START_OPT, span=self._ctx_span(ctx))
+
+    def _limit_option(self, ctx: PCREParser.Limit_optionContext) -> LimitOption:
+        text = ctx.getText()
+        num = int(ctx.number().getText())
+        if "HEAP" in text:
+            return LimitOption(limit_type=LimitType.HEAP, value=num, span=self._ctx_span(ctx))
+        elif "MATCH" in text:
+            return LimitOption(limit_type=LimitType.MATCH, value=num, span=self._ctx_span(ctx))
+        return LimitOption(limit_type=LimitType.DEPTH, value=num, span=self._ctx_span(ctx))
 
     def _alternation(self, ctx: PCREParser.AlternationContext) -> Alternation:
         branches: List[Element] = []
@@ -170,11 +246,19 @@ class ASTBuilder:
             return self._subroutine_reference(ctx.subroutine_reference())
         if ctx.conditional() is not None:
             return self._conditional(ctx.conditional())
+        if ctx.script_run() is not None:
+            return self._script_run(ctx.script_run())
         if ctx.Dot() is not None:
             return Dot(mode=DotMode.ANY_EXCEPT_NEWLINE, span=self._ctx_span(ctx))
         if ctx.shared_atom() is not None:
             return self._shared_atom(ctx.shared_atom())
         raise AssertionError("unreachable")
+
+    def _script_run(self, ctx: PCREParser.Script_runContext) -> ScriptRun:
+        text = ctx.getText()
+        content = self._alternation(ctx.alternation())
+        atomic = "asr" in text.lower() or "atomic" in text.lower()
+        return ScriptRun(content=content, atomic=atomic, span=self._ctx_span(ctx))
 
     def _nonquantifiable_atom(self, ctx: PCREParser.Nonquantifiable_atomContext) -> Element:
         if ctx.look_around() is not None:
@@ -367,8 +451,6 @@ class ASTBuilder:
             return [Literal(value='(', kind=LiteralKind.RAW, span=self._ctx_span(ctx))]
         if ctx.CloseParen() is not None:
             return [Literal(value=')', kind=LiteralKind.RAW, span=self._ctx_span(ctx))]
-        if ctx.Hyphen() is not None:
-            return [Literal(value='-', kind=LiteralKind.RAW, span=self._ctx_span(ctx))]
         if ctx.NumericAmbiguousCC() is not None or ctx.OctalCharStrict0CC() is not None:
             return [Literal(value=text, kind=LiteralKind.RAW, span=self._ctx_span(ctx))]
         # shared_literal path
@@ -670,6 +752,17 @@ class ASTBuilder:
     def _callout(self, ctx: PCREParser.CalloutContext) -> Callout:
         if ctx.number() is not None:
             return Callout(number=int(ctx.number().getText()), span=self._ctx_span(ctx))
+        # Named callouts: (?C'name') or (?C"name")
+        if ctx.NamedCalloutSingle() is not None:
+            text = ctx.NamedCalloutSingle().getText()
+            # Extract name from (?C'name')
+            name = text[4:-2]  # Skip (?C' and ')
+            return Callout(name=name, quote_style="'", span=self._ctx_span(ctx))
+        if ctx.NamedCalloutDouble() is not None:
+            text = ctx.NamedCalloutDouble().getText()
+            # Extract name from (?C"name")
+            name = text[4:-2]  # Skip (?C" and ")
+            return Callout(name=name, quote_style='"', span=self._ctx_span(ctx))
         return Callout(span=self._ctx_span(ctx))
 
     # --- Utilities --------------------------------------------------------------

@@ -8,6 +8,18 @@ Comment
   : '(?#' (~')')* ')'
   ;
 
+// NAMED CALLOUTS
+//
+//         (?C'name')     callout with string argument (single quotes)
+//         (?C"name")     callout with string argument (double quotes)
+NamedCalloutSingle
+  : '(?C\'' (~'\'')* '\')'
+  ;
+
+NamedCalloutDouble
+  : '(?C"' (~'"')* '")'
+  ;
+
 // CHARACTERS
 //
 //         \a         alarm, that is, the BEL character (hex 07)
@@ -34,6 +46,13 @@ HexChar
       HexDigit HexDigit?
     | '{' HexDigit HexDigit? HexDigit? HexDigit? '}'
     )?
+  ;
+
+// OCTAL ESCAPE
+//
+//         \o{ddd}   character with octal code ddd (PCRE2)
+OctalBraceEscape
+  : '\\o{' [0-7]+ '}'
   ;
 
 // CHARACTER TYPES
@@ -297,6 +316,7 @@ CCF_HexChar
     )?
     -> type(HexChar), mode(CC)
   ;
+CCF_OctalBraceEscape : '\\o{' [0-7]+ '}' -> type(OctalBraceEscape), mode(CC);
 CCF_Quoted   : '\\' . -> type(Quoted), mode(CC);
 
 CCF_Other    : .   -> type(OtherChar), mode(CC);                   // any other first item, then continue in CC
@@ -358,6 +378,7 @@ CC_HexChar
     )?
     -> type(HexChar)
   ;
+CC_OctalBraceEscape        : '\\o{' [0-7]+ '}' -> type(OctalBraceEscape);
 
 CC_DecimalDigit            : '\\d' -> type(DecimalDigit);
 CC_NotDecimalDigit         : '\\D' -> type(NotDecimalDigit);

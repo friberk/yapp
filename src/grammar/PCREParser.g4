@@ -5,8 +5,86 @@ options { tokenVocab=PCRELexer; }
 // Most single line comments above the lexer- and  parser rules
 // are copied from the official PCRE man pages (last updated:
 // 10 January 2012): http://www.pcre.org/pcre.txt
+
+// START-OF-PATTERN OPTIONS (PCRE2)
+//
+// These special items may appear only at the start of a pattern.
+// They affect the entire pattern matching process.
 regex
- : alternation EOF
+ : start_option* alternation EOF
+ ;
+
+start_option
+ : newline_convention
+ | bsr_option
+ | utf_option
+ | ucp_option
+ | optimization_option
+ | limit_option
+ ;
+
+// NEWLINE CONVENTIONS
+//
+//         (*CR)           carriage return only
+//         (*LF)           linefeed only
+//         (*CRLF)         carriage return followed by linefeed
+//         (*ANYCRLF)      any of the three above
+//         (*ANY)          all Unicode newline sequences
+//         (*NUL)          the NUL character (binary zero)
+newline_convention
+ : OpenParen Star CUC RUC CloseParen                                           // (*CR)
+ | OpenParen Star LUC FUC CloseParen                                           // (*LF)
+ | OpenParen Star CUC RUC LUC FUC CloseParen                                   // (*CRLF)
+ | OpenParen Star AUC NUC YUC CUC RUC LUC FUC CloseParen                       // (*ANYCRLF)
+ | OpenParen Star AUC NUC YUC CloseParen                                       // (*ANY)
+ | OpenParen Star NUC UUC LUC CloseParen                                       // (*NUL)
+ ;
+
+// BACKSLASH-R CONVENTIONS
+//
+//         (*BSR_ANYCRLF)  CR, LF, or CRLF
+//         (*BSR_UNICODE)  any Unicode newline sequence
+bsr_option
+ : OpenParen Star BUC SUC RUC Underscore AUC NUC YUC CUC RUC LUC FUC CloseParen     // (*BSR_ANYCRLF)
+ | OpenParen Star BUC SUC RUC Underscore UUC NUC IUC CUC OUC DUC EUC CloseParen     // (*BSR_UNICODE)
+ ;
+
+// UTF AND UCP OPTIONS
+//
+//         (*UTF)          pattern and subject are UTF strings
+//         (*UTF8)         same as (*UTF) for 8-bit library
+//         (*UTF16)        same as (*UTF) for 16-bit library
+//         (*UTF32)        same as (*UTF) for 32-bit library
+//         (*UCP)          use Unicode properties for \d, \w, etc.
+utf_option
+ : OpenParen Star UUC TUC FUC CloseParen                                       // (*UTF)
+ | OpenParen Star UUC TUC FUC D8 CloseParen                                    // (*UTF8)
+ | OpenParen Star UUC TUC FUC D1 D6 CloseParen                                 // (*UTF16)
+ | OpenParen Star UUC TUC FUC D3 D2 CloseParen                                 // (*UTF32)
+ ;
+
+ucp_option
+ : OpenParen Star UUC CUC PUC CloseParen                                       // (*UCP)
+ ;
+
+// OPTIMIZATION OPTIONS
+//
+//         (*NO_START_OPT)      disable start-up optimizations
+//         (*NO_AUTO_POSSESS)   disable auto-possessification
+optimization_option
+ : OpenParen Star NUC OUC Underscore SUC TUC AUC RUC TUC Underscore OUC PUC TUC CloseParen           // (*NO_START_OPT)
+ | OpenParen Star NUC OUC Underscore AUC UUC TUC OUC Underscore PUC OUC SUC SUC EUC SUC SUC CloseParen  // (*NO_AUTO_POSSESS)
+ ;
+
+// LIMIT OPTIONS
+//
+//         (*LIMIT_HEAP=n)      set heap limit
+//         (*LIMIT_MATCH=n)     set match limit
+//         (*LIMIT_DEPTH=n)     set depth limit
+limit_option
+ : OpenParen Star LUC IUC MUC IUC TUC Underscore HUC EUC AUC PUC Equals number CloseParen            // (*LIMIT_HEAP=n)
+ | OpenParen Star LUC IUC MUC IUC TUC Underscore MUC AUC TUC CUC HUC Equals number CloseParen        // (*LIMIT_MATCH=n)
+ | OpenParen Star LUC IUC MUC IUC TUC Underscore DUC EUC PUC TUC HUC Equals number CloseParen        // (*LIMIT_DEPTH=n)
  ;
 
 // ALTERNATION
@@ -310,11 +388,15 @@ backtrack_control
 
 // CALLOUTS
 //
-//         (?C)      callout
-//         (?Cn)     callout with data n
+//         (?C)         callout
+//         (?Cn)        callout with data n
+//         (?C'name')   callout with string argument (single quotes)
+//         (?C"name")   callout with string argument (double quotes)
 callout
  : OpenParen QuestionMark CUC CloseParen
  | OpenParen QuestionMark CUC number CloseParen
+ | NamedCalloutSingle
+ | NamedCalloutDouble
  ;
 
 atom
@@ -323,21 +405,35 @@ atom
  ;
 
  quantifiable_atom
- : subroutine_reference        // (?&name), (?1), etc. +++
- | shared_atom                 // \d \w \s ... all text-producing +++
- | literal +++
- | character_class +++
- | capture +++
- | non_capture                 // (?:...), (?|...) – consume text +++
- | backreference               // \1, \k<name>, etc. +++
- | conditional                 // (?(cond)yes|no) +++
- | Dot                         // '.' +++
+ : subroutine_reference        // (?&name), (?1), etc.
+ | shared_atom                 // \d \w \s ... all text-producing
+ | literal
+ | character_class
+ | capture
+ | non_capture                 // (?:...), (?|...) – consume text
+ | backreference               // \1, \k<name>, etc.
+ | conditional                 // (?(cond)yes|no)
+ | script_run                  // (*sr:...), (*asr:...) – PCRE2 script runs
+ | Dot                         // '.'
+ ;
+
+// SCRIPT RUNS (PCRE2)
+//
+//         (*script_run:...)         successful match requires all chars in same script
+//         (*sr:...)                 short form of (*script_run:...)
+//         (*atomic_script_run:...)  atomic version of script run
+//         (*asr:...)                short form of (*atomic_script_run:...)
+script_run
+ : OpenParen Star SLC RLC Colon alternation CloseParen                                                           // (*sr:...)
+ | OpenParen Star SLC CLC RLC ILC PLC TLC Underscore RLC ULC NLC Colon alternation CloseParen                    // (*script_run:...)
+ | OpenParen Star ALC SLC RLC Colon alternation CloseParen                                                       // (*asr:...)
+ | OpenParen Star ALC TLC OLC MLC ILC CLC Underscore SLC CLC RLC ILC PLC TLC Underscore RLC ULC NLC Colon alternation CloseParen  // (*atomic_script_run:...)
  ;
 
 nonquantifiable_atom
- : comment                   // (?#...) +++
- | option                    // (?i) etc. are zero-width setting toggles +++
- | look_around               // (?=...), (?!...), (?<=...), (?<!...) +++
+ : comment                   // (?#...)
+ | option                    // (?i) etc. are zero-width setting toggles
+ | look_around               // (?=...), (?!...), (?<=...), (?<!...)
  | backtrack_control         // (*ACCEPT), (*THEN), (*PRUNE), ...
  | callout                   // (?C) is zero-width
  | Caret                     // ^    anchors/zero-width
@@ -415,6 +511,7 @@ shared_literal
  | CarriageReturn
  | Tab
  | HexChar
+ | OctalBraceEscape
  | Quoted
  | OpenBrace
  | CloseBrace

@@ -14,6 +14,41 @@ class PCREParserVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by PCREParser#start_option.
+    def visitStart_option(self, ctx:PCREParser.Start_optionContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by PCREParser#newline_convention.
+    def visitNewline_convention(self, ctx:PCREParser.Newline_conventionContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by PCREParser#bsr_option.
+    def visitBsr_option(self, ctx:PCREParser.Bsr_optionContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by PCREParser#utf_option.
+    def visitUtf_option(self, ctx:PCREParser.Utf_optionContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by PCREParser#ucp_option.
+    def visitUcp_option(self, ctx:PCREParser.Ucp_optionContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by PCREParser#optimization_option.
+    def visitOptimization_option(self, ctx:PCREParser.Optimization_optionContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by PCREParser#limit_option.
+    def visitLimit_option(self, ctx:PCREParser.Limit_optionContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by PCREParser#alternation.
     def visitAlternation(self, ctx:PCREParser.AlternationContext):
         return self.visitChildren(ctx)
@@ -26,16 +61,6 @@ class PCREParserVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by PCREParser#element.
     def visitElement(self, ctx:PCREParser.ElementContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by PCREParser#quantifiable_atom.
-    def visitQuantifiable_atom(self, ctx:PCREParser.Quantifiable_atomContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by PCREParser#nonquantifiable_atom.
-    def visitNonquantifiable_atom(self, ctx:PCREParser.Nonquantifiable_atomContext):
         return self.visitChildren(ctx)
 
 
@@ -94,6 +119,11 @@ class PCREParserVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
+    # Visit a parse tree produced by PCREParser#comment.
+    def visitComment(self, ctx:PCREParser.CommentContext):
+        return self.visitChildren(ctx)
+
+
     # Visit a parse tree produced by PCREParser#option.
     def visitOption(self, ctx:PCREParser.OptionContext):
         return self.visitChildren(ctx)
@@ -136,6 +166,21 @@ class PCREParserVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by PCREParser#atom.
     def visitAtom(self, ctx:PCREParser.AtomContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by PCREParser#quantifiable_atom.
+    def visitQuantifiable_atom(self, ctx:PCREParser.Quantifiable_atomContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by PCREParser#script_run.
+    def visitScript_run(self, ctx:PCREParser.Script_runContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by PCREParser#nonquantifiable_atom.
+    def visitNonquantifiable_atom(self, ctx:PCREParser.Nonquantifiable_atomContext):
         return self.visitChildren(ctx)
 
 
@@ -206,11 +251,6 @@ class PCREParserVisitor(ParseTreeVisitor):
 
     # Visit a parse tree produced by PCREParser#letter.
     def visitLetter(self, ctx:PCREParser.LetterContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by PCREParser#comment.
-    def visitComment(self, ctx:PCREParser.CommentContext):
         return self.visitChildren(ctx)
 
 

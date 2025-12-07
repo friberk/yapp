@@ -17,6 +17,69 @@ class PCREParserListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by PCREParser#start_option.
+    def enterStart_option(self, ctx:PCREParser.Start_optionContext):
+        pass
+
+    # Exit a parse tree produced by PCREParser#start_option.
+    def exitStart_option(self, ctx:PCREParser.Start_optionContext):
+        pass
+
+
+    # Enter a parse tree produced by PCREParser#newline_convention.
+    def enterNewline_convention(self, ctx:PCREParser.Newline_conventionContext):
+        pass
+
+    # Exit a parse tree produced by PCREParser#newline_convention.
+    def exitNewline_convention(self, ctx:PCREParser.Newline_conventionContext):
+        pass
+
+
+    # Enter a parse tree produced by PCREParser#bsr_option.
+    def enterBsr_option(self, ctx:PCREParser.Bsr_optionContext):
+        pass
+
+    # Exit a parse tree produced by PCREParser#bsr_option.
+    def exitBsr_option(self, ctx:PCREParser.Bsr_optionContext):
+        pass
+
+
+    # Enter a parse tree produced by PCREParser#utf_option.
+    def enterUtf_option(self, ctx:PCREParser.Utf_optionContext):
+        pass
+
+    # Exit a parse tree produced by PCREParser#utf_option.
+    def exitUtf_option(self, ctx:PCREParser.Utf_optionContext):
+        pass
+
+
+    # Enter a parse tree produced by PCREParser#ucp_option.
+    def enterUcp_option(self, ctx:PCREParser.Ucp_optionContext):
+        pass
+
+    # Exit a parse tree produced by PCREParser#ucp_option.
+    def exitUcp_option(self, ctx:PCREParser.Ucp_optionContext):
+        pass
+
+
+    # Enter a parse tree produced by PCREParser#optimization_option.
+    def enterOptimization_option(self, ctx:PCREParser.Optimization_optionContext):
+        pass
+
+    # Exit a parse tree produced by PCREParser#optimization_option.
+    def exitOptimization_option(self, ctx:PCREParser.Optimization_optionContext):
+        pass
+
+
+    # Enter a parse tree produced by PCREParser#limit_option.
+    def enterLimit_option(self, ctx:PCREParser.Limit_optionContext):
+        pass
+
+    # Exit a parse tree produced by PCREParser#limit_option.
+    def exitLimit_option(self, ctx:PCREParser.Limit_optionContext):
+        pass
+
+
     # Enter a parse tree produced by PCREParser#alternation.
     def enterAlternation(self, ctx:PCREParser.AlternationContext):
         pass
@@ -41,24 +104,6 @@ class PCREParserListener(ParseTreeListener):
 
     # Exit a parse tree produced by PCREParser#element.
     def exitElement(self, ctx:PCREParser.ElementContext):
-        pass
-
-
-    # Enter a parse tree produced by PCREParser#quantifiable_atom.
-    def enterQuantifiable_atom(self, ctx:PCREParser.Quantifiable_atomContext):
-        pass
-
-    # Exit a parse tree produced by PCREParser#quantifiable_atom.
-    def exitQuantifiable_atom(self, ctx:PCREParser.Quantifiable_atomContext):
-        pass
-
-
-    # Enter a parse tree produced by PCREParser#nonquantifiable_atom.
-    def enterNonquantifiable_atom(self, ctx:PCREParser.Nonquantifiable_atomContext):
-        pass
-
-    # Exit a parse tree produced by PCREParser#nonquantifiable_atom.
-    def exitNonquantifiable_atom(self, ctx:PCREParser.Nonquantifiable_atomContext):
         pass
 
 
@@ -161,6 +206,15 @@ class PCREParserListener(ParseTreeListener):
         pass
 
 
+    # Enter a parse tree produced by PCREParser#comment.
+    def enterComment(self, ctx:PCREParser.CommentContext):
+        pass
+
+    # Exit a parse tree produced by PCREParser#comment.
+    def exitComment(self, ctx:PCREParser.CommentContext):
+        pass
+
+
     # Enter a parse tree produced by PCREParser#option.
     def enterOption(self, ctx:PCREParser.OptionContext):
         pass
@@ -239,6 +293,33 @@ class PCREParserListener(ParseTreeListener):
 
     # Exit a parse tree produced by PCREParser#atom.
     def exitAtom(self, ctx:PCREParser.AtomContext):
+        pass
+
+
+    # Enter a parse tree produced by PCREParser#quantifiable_atom.
+    def enterQuantifiable_atom(self, ctx:PCREParser.Quantifiable_atomContext):
+        pass
+
+    # Exit a parse tree produced by PCREParser#quantifiable_atom.
+    def exitQuantifiable_atom(self, ctx:PCREParser.Quantifiable_atomContext):
+        pass
+
+
+    # Enter a parse tree produced by PCREParser#script_run.
+    def enterScript_run(self, ctx:PCREParser.Script_runContext):
+        pass
+
+    # Exit a parse tree produced by PCREParser#script_run.
+    def exitScript_run(self, ctx:PCREParser.Script_runContext):
+        pass
+
+
+    # Enter a parse tree produced by PCREParser#nonquantifiable_atom.
+    def enterNonquantifiable_atom(self, ctx:PCREParser.Nonquantifiable_atomContext):
+        pass
+
+    # Exit a parse tree produced by PCREParser#nonquantifiable_atom.
+    def exitNonquantifiable_atom(self, ctx:PCREParser.Nonquantifiable_atomContext):
         pass
 
 
@@ -365,15 +446,6 @@ class PCREParserListener(ParseTreeListener):
 
     # Exit a parse tree produced by PCREParser#letter.
     def exitLetter(self, ctx:PCREParser.LetterContext):
-        pass
-
-
-    # Enter a parse tree produced by PCREParser#comment.
-    def enterComment(self, ctx:PCREParser.CommentContext):
-        pass
-
-    # Exit a parse tree produced by PCREParser#comment.
-    def exitComment(self, ctx:PCREParser.CommentContext):
         pass
 
 

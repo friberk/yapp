@@ -103,6 +103,43 @@ class BacktrackControlKind(Enum):
     THEN = auto()
 
 
+# --- Start-of-pattern option enums -----------------------------------------
+
+
+class NewlineConvention(Enum):
+    """Newline convention for pattern matching."""
+    CR = auto()            # (*CR)
+    LF = auto()            # (*LF)
+    CRLF = auto()          # (*CRLF)
+    ANYCRLF = auto()       # (*ANYCRLF)
+    ANY = auto()           # (*ANY)
+    NUL = auto()           # (*NUL)
+    BSR_ANYCRLF = auto()   # (*BSR_ANYCRLF)
+    BSR_UNICODE = auto()   # (*BSR_UNICODE)
+
+
+class UTFMode(Enum):
+    """UTF encoding mode."""
+    UTF = auto()           # (*UTF)
+    UTF8 = auto()          # (*UTF8)
+    UTF16 = auto()         # (*UTF16)
+    UTF32 = auto()         # (*UTF32)
+    UCP = auto()           # (*UCP)
+
+
+class OptimizationControl(Enum):
+    """Optimization control options."""
+    NO_START_OPT = auto()      # (*NO_START_OPT)
+    NO_AUTO_POSSESS = auto()   # (*NO_AUTO_POSSESS)
+
+
+class LimitType(Enum):
+    """Limit option types."""
+    HEAP = auto()    # (*LIMIT_HEAP=n)
+    MATCH = auto()   # (*LIMIT_MATCH=n)
+    DEPTH = auto()   # (*LIMIT_DEPTH=n)
+
+
 class LookKind(Enum):
     AHEAD_POSITIVE = auto()
     AHEAD_NEGATIVE = auto()
@@ -130,6 +167,7 @@ class Node:
 @dataclass
 class Regex(Node):
     """Root node representing an entire PCRE pattern."""
+    start_options: List["StartOption"] = field(default_factory=list)
     alternation: "Alternation" = None  # type: ignore[assignment]
 
 
@@ -143,6 +181,50 @@ class Alternation(Node):
 class Sequence(Node):
     """Ordered list of semantic elements evaluated left-to-right."""
     elements: List["Element"] = field(default_factory=list)
+
+
+# --- Start-of-pattern options -------------------------------------------------
+
+
+@dataclass
+class StartOption(Node):
+    """Base class for start-of-pattern options."""
+    pass
+
+
+@dataclass
+class NewlineOption(StartOption):
+    """Newline convention option like (*CR), (*LF), (*BSR_UNICODE)."""
+    convention: NewlineConvention = NewlineConvention.CR
+
+
+@dataclass
+class UTFOption(StartOption):
+    """UTF/UCP mode option like (*UTF), (*UTF8), (*UCP)."""
+    mode: UTFMode = UTFMode.UTF
+
+
+@dataclass
+class OptimizationOption(StartOption):
+    """Optimization control like (*NO_START_OPT), (*NO_AUTO_POSSESS)."""
+    control: OptimizationControl = OptimizationControl.NO_START_OPT
+
+
+@dataclass
+class LimitOption(StartOption):
+    """Limit option like (*LIMIT_HEAP=n), (*LIMIT_MATCH=n), (*LIMIT_DEPTH=n)."""
+    limit_type: LimitType = LimitType.HEAP
+    value: int = 0
+
+
+# --- Script runs (PCRE2) ------------------------------------------------------
+
+
+@dataclass
+class ScriptRun(Node):
+    """Script run construct like (*sr:...) or (*asr:...)."""
+    content: "Alternation" = None  # type: ignore[assignment]
+    atomic: bool = False
 
 
 # --- Elements -----------------------------------------------------------------
@@ -304,8 +386,10 @@ class InlineOptions(Node):
 
 @dataclass
 class Callout(Node):
-    """PCRE callout (``(?C)`` or ``(?Cnumber)``)."""
+    """PCRE callout (``(?C)``, ``(?Cnumber)``, or ``(?C'name')``)."""
     number: Optional[int] = None
+    name: Optional[str] = None        # For named callouts (?C'name') or (?C"name")
+    quote_style: Optional[str] = None  # "'" or '"' for named callouts
 
 
 @dataclass
@@ -381,5 +465,6 @@ Element = Union[
     InlineOptions,
     Callout,
     BacktrackControl,
+    ScriptRun,
     UnresolvedNumericEscape,
 ]
