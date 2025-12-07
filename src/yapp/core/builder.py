@@ -349,6 +349,9 @@ class ASTBuilder:
 
                 raise InvalidHexEscape(f"Invalid hex escape {text}", self._ctx_span(ctx).start, self._ctx_span(ctx).end)
             return Literal(value=text, kind=LiteralKind.HEX, span=self._ctx_span(ctx))
+        # Recognize octal brace escapes \o{ddd}
+        if text.startswith("\\o{"):
+            return Literal(value=text, kind=LiteralKind.OCTAL, span=self._ctx_span(ctx))
         # If Quoted looks like a numeric ambiguous backreference (e.g., "\\1", "\\12"),
         # create an unresolved numeric escape to be resolved later.
         if text.startswith("\\") and len(text) >= 2 and text[1].isdigit() and text[1] != '0':
@@ -453,6 +456,9 @@ class ASTBuilder:
             return [Literal(value=')', kind=LiteralKind.RAW, span=self._ctx_span(ctx))]
         if ctx.NumericAmbiguousCC() is not None or ctx.OctalCharStrict0CC() is not None:
             return [Literal(value=text, kind=LiteralKind.RAW, span=self._ctx_span(ctx))]
+        # Handle octal brace escapes \o{ddd} (from shared_literal)
+        if text.startswith("\\o{"):
+            return [Literal(value=text, kind=LiteralKind.OCTAL, span=self._ctx_span(ctx))]
         # shared_literal path
         return [Literal(value=text, kind=LiteralKind.RAW, span=self._ctx_span(ctx))]
 

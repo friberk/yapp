@@ -253,6 +253,7 @@ def test_octal_brace_escape():
     seq = d["alternation"]["branches"][0]
     assert seq["elements"][0]["__type__"] == "Literal"
     assert seq["elements"][0]["value"] == r"\o{101}"
+    assert seq["elements"][0]["kind"] == "OCTAL"
 
 
 def test_octal_brace_escape_in_class():
@@ -263,6 +264,7 @@ def test_octal_brace_escape_in_class():
     assert cc["__type__"] == "CharacterClass"
     assert cc["items"][0]["__type__"] == "Literal"
     assert cc["items"][0]["value"] == r"\o{101}"
+    assert cc["items"][0]["kind"] == "OCTAL"
 
 
 def test_octal_brace_escape_multiple_digits():
@@ -270,6 +272,7 @@ def test_octal_brace_escape_multiple_digits():
     d = to_serializable(ast)
     seq = d["alternation"]["branches"][0]
     assert seq["elements"][0]["value"] == r"\o{177}"
+    assert seq["elements"][0]["kind"] == "OCTAL"
 
 
 # --- Serialization round-trip tests ---
