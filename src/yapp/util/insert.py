@@ -7,6 +7,7 @@ into existing patterns in a semantically correct way.
 from __future__ import annotations
 
 import copy
+import random
 import re
 from dataclasses import dataclass
 from typing import List, Literal, Optional, Union
@@ -166,6 +167,8 @@ def _find_unquantified_atoms(
         return points[:1] if points else []
     elif strategy == "last":
         return points[-1:] if points else []
+    elif strategy == "random":
+        return [random.choice(points)] if points else []
     return points  # "all"
 
 
@@ -182,6 +185,8 @@ def _find_insertion_positions(
         return points[:1] if points else []
     elif strategy == "last":
         return points[-1:] if points else []
+    elif strategy == "random":
+        return [random.choice(points)] if points else []
     return points
 
 
@@ -201,6 +206,8 @@ def _find_wrappable_elements(
         return points[:1] if points else []
     elif strategy == "last":
         return points[-1:] if points else []
+    elif strategy == "random":
+        return [random.choice(points)] if points else []
     return points
 
 
@@ -535,7 +542,10 @@ def _insert_anchor(ast: Regex, construct: str, strategy: str) -> str:
         elif strategy == "last":
             if sequences:
                 sequences[-1].elements.insert(0, anchor)
-        else:
+        elif strategy == "random":
+            if sequences:
+                random.choice(sequences).elements.insert(0, anchor)
+        else:  # "all"
             for seq in sequences:
                 seq.elements.insert(0, copy.deepcopy(anchor))
     else:
@@ -560,7 +570,10 @@ def _insert_modifier(ast: Regex, construct: str, strategy: str) -> str:
     elif strategy == "last":
         if sequences:
             sequences[-1].elements.insert(0, modifier)
-    else:
+    elif strategy == "random":
+        if sequences:
+            random.choice(sequences).elements.insert(0, modifier)
+    else:  # "all"
         for seq in sequences:
             seq.elements.insert(0, copy.deepcopy(modifier))
 
@@ -725,7 +738,7 @@ def _insert_cc_wrapper(ast: Regex, construct: str, strategy: str) -> str:
 def insert(
     r1: str,
     r2: str,
-    insert_strategy: Literal["first", "last", "all"] = "first",
+    insert_strategy: Literal["first", "last", "all", "random"] = "first",
 ) -> str:
     """Insert a regex construct into a pattern in a grammar-aware way.
 
@@ -735,8 +748,11 @@ def insert(
 
     :param r1: The base regex pattern.
     :param r2: The construct to insert (e.g., "*", "(?:", "\\d", "^").
-    :param insert_strategy: Where to insert: "first", "last", or "all"
-        (top-level branches only).
+    :param insert_strategy: Where to insert:
+        - "first": Insert at the first valid position
+        - "last": Insert at the last valid position
+        - "all": Insert at all valid positions (top-level branches only)
+        - "random": Insert at a random valid position
     :returns: The modified pattern string.
     :raises InvalidConstructError: If r2 is not a recognized construct.
     :raises NoValidPositionError: If no valid insertion position exists.
@@ -754,6 +770,9 @@ def insert(
 
         >>> insert("abc", "(*UTF)")  # Add start option
         '(*UTF)abc'
+
+        >>> insert("abc", "(", insert_strategy="random")  # Wrap random element
+        '(a)bc'  # or 'a(b)c' or 'ab(c)' - randomly chosen
     """
     if not r2:
         raise InvalidConstructError("Empty construct provided")

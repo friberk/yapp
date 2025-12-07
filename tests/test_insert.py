@@ -391,6 +391,31 @@ class TestInsertStrategies:
         result = insert("abc", "(", insert_strategy="all")
         assert result == "(a)(b)(c)"
 
+    def test_random_strategy_group(self):
+        # Random should pick one of the valid positions
+        result = insert("abc", "(", insert_strategy="random")
+        assert result in ("(a)bc", "a(b)c", "ab(c)")
+
+    def test_random_strategy_quantifier(self):
+        # Random should pick one unquantified atom
+        result = insert("abc", "*", insert_strategy="random")
+        assert result in ("a*bc", "ab*c", "abc*")
+
+    def test_random_strategy_single_element(self):
+        # With only one element, random should still work
+        result = insert("a", "(", insert_strategy="random")
+        assert result == "(a)"
+
+    def test_random_strategy_anchor(self):
+        # Random with alternation picks one branch
+        result = insert("a|b|c", "^", insert_strategy="random")
+        assert result in ("^a|b|c", "a|^b|c", "a|b|^c")
+
+    def test_random_strategy_modifier(self):
+        # Random with alternation picks one branch for modifier
+        result = insert("a|b", "(?i)", insert_strategy="random")
+        assert result in ("(?i)a|b", "a|(?i)b")
+
 
 class TestComplexPatterns:
     def test_insert_into_alternation(self):
